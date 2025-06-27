@@ -27,6 +27,7 @@ async function run() {
     await client.connect();
 
     const createEventCollection = client.db("socailEvents").collection("events");
+    const joinedEventsCollection = client.db("socailEvents").collection("joinEvents");
 
     app.post("/events", async (req, res) => {
       const eventData = req.body;
@@ -58,6 +59,41 @@ async function run() {
         res.status(500).send("Server error");
       }
     });
+
+    // join event
+
+
+    app.post('/join-event', async (req, res) => {
+      const { eventId, userEmail, userName } = req.body;
+
+      try {
+        const query = {
+          userEmail: userEmail,
+          eventId: new ObjectId(eventId),
+        };
+
+        const alreadyJoined = await joinedEventsCollection.findOne(query);
+        if (alreadyJoined) {
+          return res.status(400).send({ message: "You have already joined this event." });
+        }
+
+        const joinedEvent = {
+          eventId: new ObjectId(eventId),
+          userEmail,
+          userName,
+          joinedAt: new Date(),
+        };
+
+        const result = await joinedEventsCollection.insertOne(joinedEvent);
+
+        res.send({ message: "Joined event successfully", data: result });
+      } catch (error) {
+        console.error("Join Event Error:", error);
+        res.status(500).send({ message: "Server Error" });
+      }
+    });
+
+
 
 
     // Send a ping to confirm a successful connection
