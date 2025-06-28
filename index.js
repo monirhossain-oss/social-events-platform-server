@@ -51,13 +51,9 @@ async function run() {
 
     app.get('/events/:id', async (req, res) => {
       const id = req.params.id;
-      try {
-        const event = await createEventCollection.findOne({ _id: new ObjectId(id) });
-        if (!event) return res.status(404).send("Event not found");
-        res.send(event);
-      } catch (error) {
-        res.status(500).send("Server error");
-      }
+      const event = await createEventCollection.findOne({ _id: new ObjectId(id) });
+      if (!event) return res.status(404).send("Event not found");
+      res.send(event);
     });
 
     // join event
@@ -69,42 +65,38 @@ async function run() {
         eventId: eventId,
       };
 
-      try {
-        const alreadyJoined = await joinedEventsCollection.findOne(query);
-        if (alreadyJoined) {
-          return res.status(400).send({ message: "You have already joined this event." });
-        }
-
-        const joinedEvent = {
-          eventId: new ObjectId(eventId),
-          userEmail,
-          userName,
-          joinedAt: new Date()
-        };
-
-        const result = await joinedEventsCollection.insertOne(joinedEvent);
-        res.send(result);
-      } catch (error) {
-        console.error(error);
-        res.status(500).send({ message: "Server Error", error });
+      const alreadyJoined = await joinedEventsCollection.findOne(query);
+      if (alreadyJoined) {
+        return res.send({ joined: true });
       }
+
+      const joinedEvent = {
+        eventId: new ObjectId(eventId),
+        userEmail,
+        userName,
+        joinedAt: new Date()
+      };
+
+      await joinedEventsCollection.insertOne(joinedEvent);
+      res.send({ joined: false });
     });
 
 
 
-    // GET /joined-events?userEmail=user@example.com
+
     app.get('/joined-events', async (req, res) => {
       const userEmail = req.query.userEmail;
+      const joinedEvents = await joinedEventsCollection.find({ userEmail }).toArray();
+      const eventIds = joinedEvents.map(item => new ObjectId(item.eventId));
 
-      try {
-        const query = { userEmail };
-        const joinedEvents = await joinedEventsCollection.find(query).toArray();
-        res.send(joinedEvents);
-      } catch (error) {
-        console.error("Error fetching joined events:", error);
-        res.status(500).send({ message: "Server Error", error });
-      }
+      const events = await createEventCollection
+        .find({ _id: { $in: eventIds } })
+        .sort({ eventDate: 1 })
+        .toArray();
+
+      res.send(events);
     });
+
 
 
 
