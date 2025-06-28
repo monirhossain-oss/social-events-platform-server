@@ -62,16 +62,14 @@ async function run() {
 
     // join event
 
-
     app.post('/join-event', async (req, res) => {
       const { eventId, userEmail, userName } = req.body;
+      const query = {
+        userEmail: userEmail,
+        eventId: eventId,
+      };
 
       try {
-        const query = {
-          userEmail: userEmail,
-          eventId: new ObjectId(eventId),
-        };
-
         const alreadyJoined = await joinedEventsCollection.findOne(query);
         if (alreadyJoined) {
           return res.status(400).send({ message: "You have already joined this event." });
@@ -81,18 +79,32 @@ async function run() {
           eventId: new ObjectId(eventId),
           userEmail,
           userName,
-          joinedAt: new Date(),
+          joinedAt: new Date()
         };
 
         const result = await joinedEventsCollection.insertOne(joinedEvent);
-
-        res.send({ message: "Joined event successfully", data: result });
+        res.send(result);
       } catch (error) {
-        console.error("Join Event Error:", error);
-        res.status(500).send({ message: "Server Error" });
+        console.error(error);
+        res.status(500).send({ message: "Server Error", error });
       }
     });
 
+
+
+    // GET /joined-events?userEmail=user@example.com
+    app.get('/joined-events', async (req, res) => {
+      const userEmail = req.query.userEmail;
+
+      try {
+        const query = { userEmail };
+        const joinedEvents = await joinedEventsCollection.find(query).toArray();
+        res.send(joinedEvents);
+      } catch (error) {
+        console.error("Error fetching joined events:", error);
+        res.status(500).send({ message: "Server Error", error });
+      }
+    });
 
 
 
