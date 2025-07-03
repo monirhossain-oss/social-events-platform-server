@@ -37,8 +37,19 @@ async function run() {
 
     app.get("/events", async (req, res) => {
       try {
+        const { type, search } = req.query;
+        const filter = {};
+
+        if (type) {
+          filter.type = type;
+        }
+
+        if (search) {
+          filter.title = { $regex: search, $options: "i" };
+        }
+
         const events = await createEventCollection
-          .find({})
+          .find(filter)
           .sort({ eventDate: 1 })
           .toArray();
 
@@ -48,6 +59,8 @@ async function run() {
         res.status(500).send({ message: "Error fetching events" });
       }
     });
+
+
 
     app.get('/events/:id', async (req, res) => {
       const id = req.params.id;
@@ -96,6 +109,80 @@ async function run() {
 
       res.send(events);
     });
+
+
+    // my events get
+
+    app.get('/my-events', async (req, res) => {
+      const email = req.query.email;
+      try {
+        const myEvents = await createEventCollection
+          .find({ createdBy: email })
+          .sort({ eventDate: 1 })
+          .toArray();
+        res.send(myEvents);
+      } catch (error) {
+        console.error("Error fetching my events:", error);
+        res.status(500).send({ message: "Server Error", error });
+      }
+    });
+
+
+    // my events updated 
+
+    app.put('/update-event/:id', async (req, res) => {
+      const { id } = req.params;
+      const updatedData = req.body;
+
+      try {
+        const query = { _id: new ObjectId(id) };
+        const update = { $set: updatedData };
+        const result = await createEventCollection.updateOne(query, update);
+        res.send(result);
+      } catch (error) {
+        console.error("Error updating event:", error);
+        res.status(500).send({ message: "Server error", error });
+      }
+    });
+
+    // Update event by ID
+    app.patch('/events/:id', async (req, res) => {
+      const id = req.params.id;
+      const updatedData = req.body;
+
+      try {
+        const filter = { _id: new ObjectId(id) };
+        const updateDoc = { $set: updatedData };
+
+        const result = await createEventCollection.updateOne(filter, updateDoc);
+
+        res.send(result);
+      } catch (error) {
+        console.error("Error updating event:", error);
+        res.status(500).send({ message: "Failed to update event", error });
+      }
+    });
+
+
+    // my events delete 
+
+    app.delete('/events/:id', async (req, res) => {
+      const { id } = req.params;
+      try {
+        const result = await createEventCollection.deleteOne({ _id: new ObjectId(id) });
+        if (result.deletedCount === 0) {
+          return res.status(404).send({ message: "Event not found" });
+        }
+        res.send({ message: "Event deleted successfully" });
+      } catch (error) {
+        console.error(error);
+        res.status(500).send({ message: "Server error", error });
+      }
+    });
+
+
+
+
 
 
 
